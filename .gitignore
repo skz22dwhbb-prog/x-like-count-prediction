@@ -1,4 +1,4 @@
-# Public repository uses an allowlist. No samples, arrays, weights or row-level results.
+# Public repository uses an allowlist. No study rows or arrays. Only aggregate web coefficients.
 *
 !/.gitignore
 !/README.md
@@ -18,3 +18,14 @@
 !/reports/holdout.json
 !/reports/discovery.json
 !/reports/result.svg
+!/README.en.md
+!/requirements-rank.txt
+!/reports/ranking.json
+!/web/
+!/web/index.html
+!/web/app.js
+!/web/style.css
+!/web/model.js
+!/web/score.js
+!/tests/web.test.cjs
+!/docs/preview.png
