@@ -54,3 +54,23 @@ test("配布する6方式で猫の例文を推論できる", async () => {
   assert.equal(weights.median, report.training.median_likes);
   assert.ok(Object.keys(weights.tfidf.terms).every(t => /^[0-9a-f]{32}$/.test(t)));
 });
+
+test("実験レポートの図とCSVが公開集計の6方式に対応する", () => {
+  const fs = require("node:fs");
+  const html = fs.readFileSync(require.resolve("../web/report.html"), "utf8");
+  const report = require("../reports/counts.json");
+  const keys = Object.keys(report.models);
+  assert.deepEqual(Array.from(html.matchAll(/data-scat="(\w+)"/g), m => m[1]), keys);
+  const encoded = html.match(/data:text\/csv;charset=utf-8;base64,([^"]+)/)[1];
+  const rows = Buffer.from(encoded, "base64").toString("utf8").trim().split(/\r?\n/).slice(1);
+  assert.equal(rows.length, keys.length);
+  for (const [i, key] of keys.entries()) {
+    const result = report.models[key];
+    const values = rows[i].split(",").slice(-8).map(Number);
+    assert.deepEqual(values, [
+      report.evaluation.posts, result.mae, result.median_ae,
+      result.within_factor2, result.within_factor2_rate, result.sum_abs_error,
+      result.max_prediction, result.predicted_at_least_1000
+    ]);
+  }
+});

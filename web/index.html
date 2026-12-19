@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>ネタツイのいいね数予測｜6方式を試す</title>
-  <meta name="description" content="日本語のX投稿から、いいね数を6つの方法で予測する自主ゼミ第4章の実験。本文は端末内で処理します。">
+  <meta name="description" content="日本語のX投稿から、いいね数を6方式で予測できます。本文は端末内で処理します。実験レポートでは、別の作者の751投稿を使って予測誤差を比較しています。">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script defer src="score.js"></script>
@@ -20,9 +20,12 @@
         <path d="M20 31C-4 15 12 3 20 13C28 3 44 15 20 31Z" fill="white"/>
         <path d="M6 22h9l3-6 4 9 3-5h9" fill="none" stroke="#2554cc" stroke-width="2"/>
       </svg>
-      自主ゼミ<span>第4章</span>
+      いいね数予測
     </div>
-    <a class="repo" href="https://github.com/skz22dwhbb-prog/x-like-count-prediction">GitHubで実験を読む <span aria-hidden="true">↗</span></a>
+    <nav class="resources" aria-label="実験資料">
+      <a class="repo" href="report.html">実験レポート</a>
+      <a class="repo" href="https://github.com/skz22dwhbb-prog/x-like-count-prediction">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
   </header>
   <main class="wrap">
     <div class="intro">
@@ -99,6 +102,7 @@
       <h2>この数字の読み方</h2>
       <p>507投稿で学習し、別の作者の751投稿で評価しました。Elastic Netの予測が実測の半分から2倍に収まったのは220投稿（29.3%）。実測が1,000件以上の98投稿では、全て半分を下回りました。</p>
       <p>学習の対象は投稿後24〜168時間に観測した件数です。ブラウザでは軽量版のEmbeddingGemmaを使い、採点や履歴も実験時と異なるため、上の評価値はこの画面での精度を保証しません。</p>
+      <p class="references"><a href="report.html#s7">6方式の評価結果を読む</a><a href="report.pdf" download="X投稿のいいね数予測_実験レポート.pdf">実験レポートをPDFで保存</a></p>
     </aside>
     <noscript>予測を試すにはJavaScriptを有効にしてください。</noscript>
   </main>

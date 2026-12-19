@@ -1,8 +1,10 @@
 # ネタツイのいいね数予測
 
-**[自分の投稿で6方式を試す](https://skz22dwhbb-prog.github.io/x-like-count-prediction/)**　｜　[学習済みパラメータをダウンロード](https://raw.githubusercontent.com/skz22dwhbb-prog/x-like-count-prediction/main/web/weights.json)　｜　[評価結果](reports/counts.json)
+**[自分の投稿で6方式を試す](https://skz22dwhbb-prog.github.io/x-like-count-prediction/)**　｜　**[実験レポートを読む](https://skz22dwhbb-prog.github.io/x-like-count-prediction/report.html)**　｜　[PDF版](https://skz22dwhbb-prog.github.io/x-like-count-prediction/report.pdf)
 
-日本語のX投稿を1件入力し、観測時のいいね数を整数で予測する自主ゼミ第4章の拡張実験です。本文に画像や投稿条件を加えると誤差は減るか、入力をそろえて予測方法を変えるとどうなるかを調べました。
+[学習済みパラメータをダウンロード](https://raw.githubusercontent.com/skz22dwhbb-prog/x-like-count-prediction/main/web/weights.json)　｜　[評価結果](reports/counts.json)
+
+日本語のX投稿1,258件を使い、1投稿が観測時点までに獲得するいいね数を6方式で予測しました。本文に画像や投稿条件を加えると誤差は減るのか。入力をそろえたとき、予測方法を変えるとどうなるのか。学習時に登場しない作者の751投稿で比較しました。
 
 ## まず猫の投稿で試す
 

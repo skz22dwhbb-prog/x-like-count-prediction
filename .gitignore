@@ -24,6 +24,8 @@
 !/tools/vision.swift
 !/web/
 !/web/index.html
+!/web/report.html
+!/web/report.pdf
 !/web/app.js
 !/web/encoder.js
 !/web/style.css
