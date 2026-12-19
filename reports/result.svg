@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 332" width="1000" height="332" role="img" aria-labelledby="heading description">
+<title id="heading">Added value of eight LLM ratings</title>
+<desc id="description">The interval crosses zero for unseen authors.</desc>
+<rect width="100%" height="100%" fill="#f6f7f3" rx="14"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#142f34">
+<text x="32" y="40" text-anchor="start" font-size="26" font-weight="700" fill="#142f34">Does the same model rank posts better with LLM ratings?</text>
+<text x="32" y="69" text-anchor="start" font-size="17" font-weight="400" fill="#485e60">Difference in paired accuracy   /   percentage points, 95% bootstrap intervals</text>
+<path d="M300 99V257" stroke="#698083" stroke-width="1.5"/>
+<text x="300" y="280" text-anchor="middle" font-size="15" font-weight="600" fill="#53686d">0</text>
+<path d="M430 99V257" stroke="#d6dedc" stroke-width="1.5"/>
+<text x="430" y="280" text-anchor="middle" font-size="15" font-weight="600" fill="#53686d">+5</text>
+<path d="M560 99V257" stroke="#d6dedc" stroke-width="1.5"/>
+<text x="560" y="280" text-anchor="middle" font-size="15" font-weight="600" fill="#53686d">+10</text>
+<path d="M690 99V257" stroke="#d6dedc" stroke-width="1.5"/>
+<text x="690" y="280" text-anchor="middle" font-size="15" font-weight="600" fill="#53686d">+15</text>
+<text x="32" y="133" text-anchor="start" font-size="19" font-weight="700" fill="#142f34">Discovery</text>
+<text x="32" y="155" text-anchor="start" font-size="16" font-weight="400" fill="#485e60">158 pairs</text>
+<path d="M349.37 135H711.39 M349.37 127v16 M711.39 127v16" stroke="#657882" stroke-width="3"/>
+<circle cx="530.38" cy="135" r="8" fill="#657882"/>
+<text x="804" y="134" text-anchor="start" font-size="21" font-weight="700" fill="#657882">+8.86 pp</text>
+<text x="804" y="156" text-anchor="start" font-size="16" font-weight="400" fill="#657882">[+1.90, +15.82]</text>
+<text x="32" y="215" text-anchor="start" font-size="19" font-weight="700" fill="#142f34">New authors</text>
+<text x="32" y="237" text-anchor="start" font-size="16" font-weight="400" fill="#485e60">237 pairs</text>
+<path d="M239.66 217H513.92 M239.66 209v16 M513.92 209v16" stroke="#00695f" stroke-width="3"/>
+<circle cx="376.79" cy="217" r="8" fill="#00695f"/>
+<text x="804" y="216" text-anchor="start" font-size="21" font-weight="700" fill="#00695f">+2.95 pp</text>
+<text x="804" y="238" text-anchor="start" font-size="16" font-weight="400" fill="#00695f">[-2.32, +8.23]</text>
+<text x="32" y="311" text-anchor="start" font-size="16" font-weight="400" fill="#485e60">One pair per author. The interval for new authors includes zero.</text>
+</g>
+</svg>
