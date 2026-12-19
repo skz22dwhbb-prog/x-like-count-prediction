@@ -1,0 +1,20 @@
+# Public repository uses an allowlist. No samples, arrays, weights or row-level results.
+*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/pyproject.toml
+!/.github/
+!/.github/workflows/
+!/.github/workflows/test.yml
+!/postrank/
+!/postrank/*.py
+!/tests/
+!/tests/test_*.py
+!/docs/
+!/docs/*.md
+!/docs/*.bib
+!/reports/
+!/reports/holdout.json
+!/reports/discovery.json
+!/reports/result.svg
