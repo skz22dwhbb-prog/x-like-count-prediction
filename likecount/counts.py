@@ -7,32 +7,11 @@ from pathlib import Path
 from statistics import median
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import Ridge
-from threadpoolctl import threadpool_limits
 
-from .dataset import BLOCKS, load_custom, load_snapshot, synthetic
-from .encoding import embedding_prompt
-from .learners import fit_scores
-from .models import alternatives, fit_split, splits, transform
+from .dataset import load_custom, load_snapshot, synthetic
+from .models import MODELS, SEEDS, fit
 
 REPORT = Path(__file__).resolve().parents[1] / "reports/counts.json"
-SEEDS = (42, 43, 44, 45, 46)
-RIDGES = ("gemma", "full", "without_judge", "without_pixels")
-MODELS = ("median", *RIDGES, "elastic_net", "mlp")
-
-
-def tfidf_scores(train_texts, test_texts, y_train):
-    """Estimate vocabulary and inverse document frequencies on training posts alone."""
-
-    def clean(text):
-        return embedding_prompt(text).removeprefix("title: none | text: ")
-
-    vectorizer = TfidfVectorizer(analyzer="char", ngram_range=(2, 4))
-    x = vectorizer.fit_transform(clean(t) for t in train_texts)
-    z = vectorizer.transform(clean(t) for t in test_texts)
-    model = Ridge(alpha=1.0, solver="lsqr", tol=1e-6)
-    return model.fit(x, np.log1p(y_train.astype(float))).predict(z)
 
 
 def to_counts(scores):
@@ -44,29 +23,11 @@ def to_counts(scores):
     return [int(v) for v in values]
 
 
-def predict(data, texts=None):
-    """Fit using only training labels, without creating or selecting any pairs."""
-    tr, te = next(splits(data, False))
-    if set(data.groups[tr]) & set(data.groups[te]):
-        raise ValueError("Author leakage")
-    y = data.y[tr]
-    blocks = transform(data.X, tr, te)
-    x, z = (np.hstack([blocks[k][j] for k in BLOCKS]) for j in (0, 1))
-    predictions = {"median": [round(float(np.median(y)))] * len(te)}
-    with threadpool_limits(limits=1):
-        if texts is not None:
-            if len(texts) != len(data.X):
-                raise ValueError("Expected one text per post")
-            scores = tfidf_scores([texts[i] for i in tr], [texts[i] for i in te], y)
-            predictions["tfidf"] = to_counts(scores)
-        base = fit_split(blocks, y, extended=False)
-        for name in RIDGES:
-            predictions[name] = to_counts(base[name])
-        elastic = alternatives()["elastic_net"].fit(x, np.log1p(y.astype(float)))
-        predictions["elastic_net"] = to_counts(elastic.predict(z))
-        runs = [fit_scores("mlp", x, y, data.groups[tr], z, seed=s) for s in SEEDS]
-        predictions["mlp"] = to_counts(np.mean(runs, axis=0))
-    return tr, te, predictions
+def predict(data):
+    weights, logs = fit(data)
+    predictions = {"median": [weights["median"]] * int(data.new.sum())}
+    predictions.update({name: to_counts(values) for name, values in logs.items()})
+    return predictions, weights
 
 
 def summarize(actual, estimates):
@@ -96,8 +57,9 @@ def summarize(actual, estimates):
     }
 
 
-def evaluate(data, source, texts=None):
-    tr, te, predictions = predict(data, texts)
+def evaluate(data, source):
+    tr, te = np.flatnonzero(~data.new), np.flatnonzero(data.new)
+    predictions, weights = predict(data)
     y = data.y[te]
     result = {
         "source": source,
@@ -116,7 +78,7 @@ def evaluate(data, source, texts=None):
         "models": {k: summarize(y, p) for k, p in predictions.items()},
     }
     audit(result)
-    return result
+    return result, weights
 
 
 def audit(report):
@@ -125,7 +87,6 @@ def audit(report):
     n = te["posts"]
     names = set(MODELS)
     if report["source"] == "frozen":
-        names.add("tfidf")
         if (tr["posts"], tr["authors"], n, te["authors"]) != (507, 178, 751, 275):
             raise ValueError("Frozen cohort mismatch")
     elif report["source"] not in ("custom", "synthetic"):
@@ -191,22 +152,26 @@ def main():
         "--audit", action="store_true", help="Check published aggregates without torch"
     )
     parser.add_argument("--out", type=Path, help="New aggregate report file")
+    parser.add_argument("--export", type=Path, help="New weights JSON for the frozen study")
     args = parser.parse_args()
+    if args.export and not args.study:
+        parser.error("--export requires --study")
     if args.audit:
         report = json.loads(REPORT.read_text(encoding="utf-8"))
         audit(report)
         print("Checked MAE, median AE, factor-of-two rates, rank bounds and totals.")
     elif args.study:
-        data = load_snapshot(args.study)
-        with (args.study / "data/sample_all.jsonl").open(encoding="utf-8") as stream:
-            rows = [json.loads(line) for line in stream]
-        if [r["post_id"] for r in rows] != data.key.tolist():
-            raise ValueError("Text row alignment mismatch")
-        report = evaluate(data, "frozen", [r["text"] for r in rows])
+        report, weights = evaluate(load_snapshot(args.study), "frozen")
+        if args.export:
+            if report != json.loads(REPORT.read_text(encoding="utf-8")):
+                raise ValueError("Recomputed results differ from the published study")
+            with args.export.open("x", encoding="utf-8") as stream:
+                json.dump(weights, stream, separators=(",", ":"), allow_nan=False)
+                stream.write("\n")
     elif args.custom:
-        report = evaluate(load_custom(args.custom), "custom")
+        report, _ = evaluate(load_custom(args.custom), "custom")
     else:
-        report = evaluate(synthetic(), "synthetic")
+        report, _ = evaluate(synthetic(), "synthetic")
     print(report["source"], report["training"], "->", report["evaluation"])
     for name, m in report["models"].items():
         print(

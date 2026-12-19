@@ -3,72 +3,104 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
-  <title>投稿本文からのいいね数予測 ｜ 回帰の実験</title>
+  <meta name="referrer" content="no-referrer">
+  <title>ネタツイのいいね数予測｜6方式を試す</title>
+  <meta name="description" content="日本語のX投稿から、いいね数を6つの方法で予測する自主ゼミ第4章の実験。本文は端末内で処理します。">
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
+  <script defer src="score.js"></script>
+  <script defer src="encoder.js"></script>
+  <script defer src="app.js"></script>
 </head>
 <body>
-<header><div class="wrap">
-  <strong><svg viewBox="0 0 36 32" aria-hidden="true"><path d="M3 2v27h31M7 24 31 6"/><circle cx="10" cy="17" r="2.4"/><circle cx="19" cy="20" r="2.4"/><circle cx="22" cy="7" r="2.4"/><circle cx="29" cy="13" r="2.4"/></svg>機械学習実験ノート</strong>
-  <span>リッジ回帰　/　教材用デモ</span>
-</div></header>
-<main class="wrap">
-  <h1>投稿本文からのいいね数予測</h1>
-  <p class="lead">日本語の投稿を1件入力し、文字数や句読点など14個の特徴が予測値になるまでを追います。</p>
-  <div class="top">
-    <section class="input">
-      <h2><span>01</span><label for="post">投稿本文を入力する</label></h2>
-      <textarea id="post" rows="4" lang="ja" spellcheck="false" autocomplete="off" placeholder="日本語の文章を入力してください"></textarea>
-      <div class="tools"><button id="example">猫の例文に戻す</button><button id="clear">消去</button><small id="length"></small></div>
-    </section>
-    <section class="estimate">
-      <h2><span>02</span>予測いいね数</h2>
-      <div class="count" aria-live="polite"><strong id="prediction">—</strong> 件</div>
-      <p id="inverse"></p>
-      <small id="status"></small>
-    </section>
-  </div>
-
-  <section class="steps">
-    <h2><span>03</span>計算の流れを確認する</h2>
-    <ol>
-      <li><span>14個の特徴量を標準化</span><b id="feature"></b><small>文字数を例に表示</small></li>
-      <li><span>各特徴量に係数を掛けて合計</span><b id="sum"></b><small>14項目の寄与の合計</small></li>
-      <li><span>切片を足して対数値を予測</span><b id="log"></b><small>学習時の目標は log(1 + いいね数)</small></li>
-    </ol>
-    <details id="trace">
-      <summary>14項目の入力値・係数・寄与を見る</summary>
-      <p>標準化した値 ＝（入力値 − 学習時の平均）÷ 学習時の標準偏差。寄与は、この値に係数を掛けたものです。単位は対数尺度です。</p>
-      <div class="table"><table>
-        <thead><tr><th>特徴量</th><th>入力値</th><th>標準化後</th><th>係数</th><th>寄与</th></tr></thead>
-        <tbody id="features"></tbody>
-      </table></div>
-    </details>
-  </section>
-  <section class="measure">
-    <h2><span>04</span>実測値を入れて誤差を調べる</h2>
-    <div class="grid">
-      <label>実測いいね数（任意）<input type="number" id="actual" min="0" step="1" inputmode="numeric" placeholder="例　80"></label>
-      <div>絶対誤差<b id="absolute">—</b></div>
-      <div>実測の0.5〜2倍以内か<b id="within">—</b></div>
+  <header class="wrap">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
+        <rect width="40" height="40" rx="12" fill="#2554cc"/>
+        <path d="M20 31C-4 15 12 3 20 13C28 3 44 15 20 31Z" fill="white"/>
+        <path d="M6 22h9l3-6 4 9 3-5h9" fill="none" stroke="#2554cc" stroke-width="2"/>
+      </svg>
+      自主ゼミ<span>第4章</span>
     </div>
-    <p id="hint"></p>
-  </section>
-  <section class="evaluation">
-    <h2>このモデルの予測誤差</h2>
-    <p id="sample"></p>
-    <div class="table"><table>
-      <thead><tr><th>予測方法</th><th>平均絶対誤差</th><th>絶対誤差の中央値</th><th>実測の0.5〜2倍以内</th></tr></thead>
-      <tbody id="metrics"></tbody>
-    </table></div>
-    <p>大きな反応を外すと平均誤差が膨らみます。今回、文章の形式を使っても、誤差の中央値と倍率の指標では学習データの中央値を返す方法が上回りました。</p>
-  </section>
-  <footer>研究本編は1,562列を使います。この教材は文章の形式だけを使う軽量モデルで、本文の意味・作者の履歴・画像を扱いません。入力内容はブラウザ内で計算し、アプリは外部に送信・保存しません。例文とその実測値は架空です。</footer>
-</main>
-<noscript>計算にはJavaScriptが必要です。</noscript>
-<script src="model.js"></script>
-<script src="score.js"></script>
-<script src="app.js"></script>
+    <a class="repo" href="https://github.com/skz22dwhbb-prog/x-like-count-prediction">GitHubで実験を読む <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <h1>ネタツイのいいね数予測</h1>
+      <p>日本語のX投稿を1件入力すると、同じ投稿に対する6つの予測を見比べられます。</p>
+    </div>
+    <div class="workspace">
+      <form id="editor" autocomplete="off">
+        <fieldset id="inputs" disabled>
+          <div class="heading">
+            <label for="body">投稿文</label>
+            <div class="actions"><button type="button" id="example">猫の例文に戻す</button><button type="button" id="clear">クリア</button></div>
+          </div>
+          <div class="draft">
+            <textarea id="body" rows="4" maxlength="1000" placeholder="ここに自分の投稿を書いてみる" required spellcheck="false"></textarea>
+            <div class="count" id="length"></div>
+          </div>
+          <div class="schedule">
+            <label for="day">投稿予定 <small>日本時間</small></label>
+            <select id="day" aria-label="投稿の曜日">
+              <option>月曜日</option><option>火曜日</option><option>水曜日</option><option>木曜日</option>
+              <option>金曜日</option><option>土曜日</option><option>日曜日</option>
+            </select>
+            <input id="time" aria-label="投稿の時刻" type="time" value="20:00" required>
+          </div>
+          <details id="settings">
+            <summary>文章の採点・過去の反応・画像</summary>
+            <section>
+              <h3>文章の採点</h3>
+              <p>実験ではLLMが各項目を1〜10点で採点しました。ここでは自分で点数を入れられます。初期値は全て5点です。</p>
+              <div id="ratings" class="ratings"></div>
+              <a href="https://github.com/skz22dwhbb-prog/x-like-count-prediction/blob/main/docs/feature-design.md#採点指示" target="_blank" rel="noopener">実験の採点指示を見る ↗</a>
+            </section>
+            <section>
+              <h3>投稿前に分かっていた過去の反応</h3>
+              <p>学習時の履歴は通常投稿が最大2件、人気投稿が最大3件でした。過去の件数と各中央値を入力します。記録がなければ全て0のままで試せます。</p>
+              <div id="history"></div>
+              <h3>直前24時間の話題</h3>
+              <p>他の作者の投稿との3文字単位の重なりです。集計があれば0〜1で入力します。</p>
+              <div class="pair">
+                <label>最大一致度<input type="number" id="similarity" min="0" max="1" step="any" value="0" required></label>
+                <label>一致した投稿の割合<input type="number" id="overlap" min="0" max="1" step="any" value="0" required></label>
+              </div>
+            </section>
+            <section>
+              <h3>静止画・本文の特徴量</h3>
+              <p>画像付きの投稿には、MacのApple Visionで1枚目から作ったJSONを指定します。本文も実験と同じ方法で数値化したJSONに差し替えられます。</p>
+              <a href="https://github.com/skz22dwhbb-prog/x-like-count-prediction/blob/main/docs/encoders.md" target="_blank" rel="noopener">768個の数値を用意する手順 ↗</a>
+              <label>静止画の枚数
+                <select id="images"><option>なし</option><option>1枚</option><option>2枚</option><option>3枚</option><option>4枚</option></select>
+              </label>
+              <label id="imagefile" hidden>1枚目の画像ベクトル<input type="file" id="pixels" accept=".json"></label>
+              <label>本文ベクトル（任意）<input type="file" id="vector" accept=".json"></label>
+              <button class="link" type="button" id="auto">本文の自動変換に戻す</button>
+            </section>
+          </details>
+          <p class="conditions" id="conditions"></p>
+          <button class="run" type="submit" id="run">6方式で予測する</button>
+          <p class="privacy">投稿文は端末内で処理します。自分の文章の初回変換には約230 MBのダウンロードが必要です。</p>
+        </fieldset>
+      </form>
+      <section class="result" aria-labelledby="title">
+        <div class="heading">
+          <h2 id="title">予測いいね数</h2>
+          <span id="caption"></span>
+        </div>
+        <div id="status" role="status" aria-live="polite">学習済みの重みを読み込み中…</div>
+        <button class="link" type="button" id="retry" hidden>もう一度読み込む</button>
+        <div id="chart" aria-live="polite"></div>
+        <p class="source" id="source"></p>
+      </section>
+    </div>
+    <aside>
+      <h2>この数字の読み方</h2>
+      <p>507投稿で学習し、別の作者の751投稿で評価しました。Elastic Netの予測が実測の半分から2倍に収まったのは220投稿（29.3%）。実測が1,000件以上の98投稿では、全て半分を下回りました。</p>
+      <p>学習の対象は投稿後24〜168時間に観測した件数です。ブラウザでは軽量版のEmbeddingGemmaを使い、採点や履歴も実験時と異なるため、上の評価値はこの画面での精度を保証しません。</p>
+    </aside>
+    <noscript>予測を試すにはJavaScriptを有効にしてください。</noscript>
+  </main>
 </body>
 </html>

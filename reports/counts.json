@@ -67,30 +67,6 @@
       "below_median_ae": 371,
       "equal_median_ae": 12
     },
-    "without_judge": {
-      "mae": 1377.4154460719042,
-      "median_ae": 22,
-      "within_factor2_rate": 0.2609853528628495,
-      "sum_abs_error": 1034439,
-      "sum_abs_error_outside_center": 1034417,
-      "within_factor2": 196,
-      "max_prediction": 739,
-      "predicted_at_least_1000": 0,
-      "below_median_ae": 374,
-      "equal_median_ae": 6
-    },
-    "without_pixels": {
-      "mae": 1377.7030625832224,
-      "median_ae": 23,
-      "within_factor2_rate": 0.26897470039946736,
-      "sum_abs_error": 1034655,
-      "sum_abs_error_outside_center": 1034632,
-      "within_factor2": 202,
-      "max_prediction": 909,
-      "predicted_at_least_1000": 0,
-      "below_median_ae": 375,
-      "equal_median_ae": 6
-    },
     "elastic_net": {
       "mae": 1375.9214380825565,
       "median_ae": 19,

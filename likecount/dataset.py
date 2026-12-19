@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
-from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -18,7 +16,6 @@ BLOCKS = ("gemma", "judge", "time", "media", "trend", "history", "pixels")
 DIMS = (768, 8, 5, 3, 2, 8, 768)
 FROZEN = {
     "results/features.npz": "484b6768e5d2a4a482b150c9939515320845c72c3843a3c6172866edf84f9517",
-    "results/pairs.csv": "5ab4fed8fc26974b864415a55751006bc717a50fc3fadf83ca6a03bcdeba227e",
     "data/sample_all.jsonl": "fea614049cb233d8c636ebd002f766c63bc363ed80178ef4c9e7edcb0507db2a",
 }
 
@@ -31,6 +28,7 @@ class Dataset:
     key: np.ndarray
     age: np.ndarray
     new: np.ndarray
+    texts: np.ndarray
 
     def __post_init__(self):
         n = len(self.y)
@@ -38,11 +36,13 @@ class Dataset:
             raise ValueError("Need a finite matrix with 1,562 columns")
         if any(x.shape != (n,) for x in (self.key, self.y, self.age, self.new, self.author)):
             raise ValueError("Expected one value per post")
+        if self.texts.shape != (n,) or self.texts.dtype.kind != "U":
+            raise ValueError("Expected one Unicode text per post")
         if self.new.dtype != bool or not self.new.any() or self.new.all():
             raise ValueError("Two nonempty cohorts required")
         if self.key.dtype.kind != "U" or self.author.dtype.kind != "U":
             raise ValueError("Keys and authors must be Unicode strings")
-        if len(set(self.key)) != n or "" in self.key or "" in self.author:
+        if len(set(self.key)) != n or "" in self.key or "" in self.groups:
             raise ValueError("Missing author or key, or duplicate key")
         authors = self.groups
         if set(authors[self.new]) & set(authors[~self.new]):
@@ -59,19 +59,6 @@ class Dataset:
     @property
     def groups(self):
         return np.array([a.strip().casefold() for a in self.author])
-
-    def candidates(self, idx):
-        """No outcomes consulted. Return global row indices."""
-        posts = defaultdict(list)
-        authors = self.groups
-        for i in idx:
-            posts[authors[i]].append(i)
-        pairs = [
-            sorted(v, key=lambda i: (abs(self.age[i] - 48), self.key[i]))[:2]
-            for v in posts.values()
-            if len(v) >= 2
-        ]
-        return np.asarray(pairs, dtype=int).reshape(-1, 2)
 
 
 def load_snapshot(folder: Path):
@@ -104,33 +91,23 @@ def load_snapshot(folder: Path):
             a["post_id"],
             np.array([r["age_h"] for r in rows]),
             a["new"],
+            np.array([r["text"] for r in rows]),
         )
-    with (folder / "results/pairs.csv").open(encoding="utf-8-sig", newline="") as f:
-        pairs = list(csv.DictReader(f))
-    selected = data.candidates(range(len(rows)))
-    if len(selected) != len(pairs):
-        raise ValueError("Different number of pairs")
-    for (a, b), pair in zip(selected, pairs, strict=True):
-        if (
-            int(pair["row_a"]) != a
-            or int(pair["row_b"]) != b
-            or pair["post_a"] != "id_" + keys[a]
-            or pair["post_b"] != "id_" + keys[b]
-            or int(pair["actual_tie"]) != int(data.y[a] == data.y[b])
-        ):
-            raise ValueError("Pair alignment mismatch")
     return data
 
 
 def load_custom(path):
     with np.load(path, allow_pickle=False) as a:
-        return Dataset(**{name: a[name] for name in ("X", "y", "author", "key", "age", "new")})
+        return Dataset(
+            **{name: a[name] for name in ("X", "y", "author", "key", "age", "new", "texts")}
+        )
 
 
 def synthetic(seed=7):
     """Generated labels, ratings and vectors. Only exercises the pipeline."""
     rng = np.random.default_rng(seed)
     rows, counts, names, keys, age, flags = [], [], [], [], [], []
+    texts = []
     start = datetime(2025, 1, 10, tzinfo=UTC)
     for i in range(48):
         name = f"fiction-{i}"
@@ -161,8 +138,9 @@ def synthetic(seed=7):
             )
             # Artificial signal by design. This does not measure real LLM quality.
             counts.append(round(np.exp(reach + 0.12 * (ratings[1] - 5) + rng.normal(0, 0.8))))
+            texts.append(post.text)
             names.append(name)
             keys.append(key)
             flags.append(i >= 32)
             age.append([43, 50, 77][j])
-    return Dataset(*(np.array(values) for values in (rows, counts, names, keys, age, flags)))
+    return Dataset(*(np.array(values) for values in (rows, counts, names, keys, age, flags, texts)))

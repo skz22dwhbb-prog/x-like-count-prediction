@@ -1,103 +1,88 @@
-"""Fixed design. No hyperparameter selection on the held-out authors."""
+"""Training-only preprocessing and regressors for the six count predictions."""
 
-from __future__ import annotations
-
+from hashlib import sha256
 from math import sqrt
 
 import numpy as np
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import ElasticNet, Ridge
-from sklearn.model_selection import GroupKFold
 from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVR
 from threadpoolctl import threadpool_limits
 
-from .dataset import BLOCKS, DIMS
-from .metrics import SEED
+from .dataset import DIMS
+from .encoding import embedding_prompt
+from .learners import fit_mlp
+
+SEEDS = (42, 43, 44, 45, 46)
+MODELS = ("median", "tfidf", "gemma", "full", "elastic_net", "mlp")
 
 
-def designs():
-    return {
-        "full": BLOCKS,
-        "without_judge": tuple(k for k in BLOCKS if k != "judge"),
-        "without_history": tuple(k for k in BLOCKS if k != "history"),
-        "without_pixels": tuple(k for k in BLOCKS if k != "pixels"),
-        "history": ("history",),
-        "context": ("time", "media", "trend", "history"),
-        "gemma": ("gemma",),
-        "judge": ("judge",),
+def ridge():
+    return Ridge(alpha=1.0, solver="lsqr", tol=1e-6)
+
+
+def tfidf_scores(train_texts, test_texts, target):
+    """Fit the vocabulary, IDF and ridge coefficients on training posts alone."""
+
+    def clean(text):
+        return embedding_prompt(text).removeprefix("title: none | text: ")
+
+    vectorizer = TfidfVectorizer(analyzer="char", ngram_range=(2, 4))
+    x = vectorizer.fit_transform(clean(t) for t in train_texts)
+    z = vectorizer.transform(clean(t) for t in test_texts)
+    model = ridge().fit(x, target)
+
+    # Use digests instead of storing literal n-grams. Guessed terms can still be checked.
+    terms = {}
+    idf = vectorizer.idf_
+    for term, i in vectorizer.vocabulary_.items():
+        key = sha256(term.encode("utf-8")).hexdigest()[:32]
+        if key in terms:
+            raise ValueError("Duplicate vocabulary key")
+        terms[key] = [float(idf[i]), float(model.coef_[i])]
+    # An insertion-ordered dictionary would retain first appearances in the corpus.
+    return model.predict(z), {
+        "intercept": float(model.intercept_),
+        "terms": dict(sorted(terms.items())),
     }
 
 
-def alternatives():
-    return {
-        "elastic_net": ElasticNet(alpha=0.01, l1_ratio=0.5, max_iter=10000),
-        "svr": SVR(kernel="rbf", C=1.0, gamma="scale", epsilon=0.1),
-        "random_forest": RandomForestRegressor(
-            n_estimators=200, min_samples_leaf=4, max_features=0.5, random_state=SEED, n_jobs=1
-        ),
-        "gradient_boosting": GradientBoostingRegressor(
-            n_estimators=100,
-            learning_rate=0.05,
-            min_samples_leaf=10,
-            max_depth=2,
-            random_state=SEED,
-        ),
-    }
+def standardize(features, train, test):
+    """Leave both embeddings alone. Standardize and balance the five smaller blocks."""
+    x, z = features[train].astype(float), features[test].astype(float)
+    mean, divisor = [], []
+    start = DIMS[0]
+    for width in DIMS[1:-1]:
+        cols = slice(start, start + width)
+        scaler = StandardScaler().fit(x[:, cols])
+        for matrix in (x, z):
+            matrix[:, cols] = scaler.transform(matrix[:, cols]) / sqrt(width)
+        mean.extend(scaler.mean_.tolist())
+        divisor.extend((scaler.scale_ * sqrt(width)).tolist())
+        start += width
+    return x, z, {"mean": mean, "divisor": divisor}
 
 
-def transform(X, train, test):
-    blocks = {}
-    for name, matrix in zip(BLOCKS, np.split(X, np.cumsum(DIMS)[:-1], axis=1), strict=True):
-        a, b = matrix[train], matrix[test]
-        if name not in ("gemma", "pixels"):
-            scaler = StandardScaler().fit(a)
-            a, b = (scaler.transform(m) / sqrt(m.shape[1]) for m in (a, b))
-        blocks[name] = (a, b)
-    return blocks
-
-
-def splits(data, discovery):
-    train = np.flatnonzero(~data.new)
-    if not discovery:
-        yield train, np.flatnonzero(data.new)
-        return
-    folds = GroupKFold(n_splits=5, shuffle=True, random_state=SEED)
-    for i, j in folds.split(train, groups=data.groups[train]):
-        yield train[i], train[j]
-
-
-def fit_split(blocks, y_train, extended):
-    preds = {}
-    target = np.log1p(y_train.astype(float))
-    for name, use in designs().items():
-        x, z = (np.hstack([blocks[k][j] for k in use]) for j in (0, 1))
-        model = Ridge(alpha=1.0, solver="lsqr", tol=1e-6)
-        preds[name] = model.fit(x, target).predict(z)
-        if name == "full" and extended:
-            for k, estimator in alternatives().items():
-                preds[k] = estimator.fit(x, target).predict(z)
-    preds["median"] = np.full(len(preds["full"]), np.log1p(np.median(y_train)))
-    return preds
-
-
-def predict(data, discovery=False, extended=False):
-    idx = np.flatnonzero(~data.new if discovery else data.new)
-    raw = {}
-    visited = np.zeros(len(data.y), dtype=int)
+def fit(data):
+    """Return fitted parameters and log-count predictions before integer conversion."""
+    train, test = ~data.new, data.new
+    y = data.y[train]
+    target = np.log1p(y.astype(float))
+    x, z, scale = standardize(data.X, train, test)
+    weights = {"median": round(float(np.median(y))), "scale": scale}
+    logs = {}
     with threadpool_limits(limits=1):
-        for tr, te in splits(data, discovery):
-            if set(data.groups[tr]) & set(data.groups[te]):
-                raise ValueError("Author leakage")
-            blocks = transform(data.X, tr, te)
-            estimates = fit_split(blocks, data.y[tr], extended)
-            visited[te] += 1
-            for name, values in estimates.items():
-                raw.setdefault(name, np.full(len(data.y), np.nan))[te] = values
-    if not (visited[idx] == 1).all() or visited.sum() != len(idx):
-        raise ValueError("Evaluation rows must be predicted exactly once")
-    raw = {k: v[idx] for k, v in raw.items()}
-    counts = {k: np.maximum(0.0, np.rint(np.expm1(v))) for k, v in raw.items()}
-    if any(not np.isfinite(v).all() for v in counts.values()):
-        raise ValueError("Nonfinite prediction")
-    return idx, counts, raw
+        logs["tfidf"], weights["tfidf"] = tfidf_scores(data.texts[train], data.texts[test], target)
+        for name, width, estimator in (
+            ("gemma", DIMS[0], ridge()),
+            ("full", sum(DIMS), ridge()),
+            ("elastic_net", sum(DIMS), ElasticNet(alpha=0.01, l1_ratio=0.5, max_iter=10000)),
+        ):
+            estimator.fit(x[:, :width], target)
+            logs[name] = estimator.predict(z[:, :width])
+            weights[name] = {
+                "intercept": float(estimator.intercept_),
+                "coef": estimator.coef_.tolist(),
+            }
+        logs["mlp"], weights["mlp"] = fit_mlp(x, target, z, SEEDS)
+    return weights, logs
