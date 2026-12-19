@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>PostRank · 投稿案を比較</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.7 2.6Q12 12.5 12 14m0 3v.1"/></symbol>
+    <symbol id="switch" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2.5"/><path d="M16 5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 1.5 2"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="m4 16 12-12q1.5-1.5 3 0l1 1q1.5 1.5 0 3L8 20l-5 1zM14 6l4 4"/></symbol>
+    <symbol id="tune" viewBox="0 0 24 24"><path d="M3 8h3m5 0h10M3 16h10m5 0h3"/><circle cx="8.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></symbol>
+    <symbol id="chart" viewBox="0 0 24 24"><path d="M4 4v16h17M8 6h10M8 11h6M8 16h12"/></symbol>
+  </svg>
+  <header>
+    <nav class="wrap">
+      <div class="brand">
+        <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
+          <path fill="#13aa99" d="M17 11h12a6 6 0 0 1 6 6v16l-6-4H17a6 6 0 0 1-6-6v-6a6 6 0 0 1 6-6"/>
+          <path fill="#5b4be4" stroke="white" stroke-width="2.2" d="M8 2h12a7 7 0 0 1 7 7v7a7 7 0 0 1-7 7H9l-8 5V9a7 7 0 0 1 7-7z"/>
+          <path d="M8 15.5 12 12l3 2 5-5" stroke="white" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/>
+        </svg>PostRank
+      </div>
+      <span class="privacy"><svg><use href="#lock"/></svg><span data-t="private"></span></span>
+      <button id="guide"><svg><use href="#help"/></svg><span data-t="how"></span></button>
+      <button id="lang" lang="en">EN</button>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="hero">
+      <div><h1 data-t="title"></h1><p data-t="subtitle"></p></div>
+      <svg class="cat" viewBox="0 0 244 112" fill="none" stroke="#302955" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <ellipse cx="132" cy="103" rx="84" ry="5" fill="#dedcfc" stroke="none"/>
+        <path d="M160 89c31 16 40-14 30-20-7-5-15 4-7 9 9 6 18-14 23-22" stroke="#6959d7" stroke-dasharray="3 6" stroke-width="2"/>
+        <path d="M182 32 235 9l-16 44-12-13-11 8 1-12z" fill="white"/>
+        <path d="m196 48 7-13 32-26-38 27z" fill="#aea5ff"/><path d="m219 53-16-18 32-26z" fill="#dcd8ff"/>
+        <path d="M90 93C55 111 21 96 29 75c6-16 23-12 21-2-1 6-9 4-9 10 1 8 16 10 39-7" fill="#c2bbff"/>
+        <path d="M70 68C56 58 62 34 73 29l8-23Q83 1 99 19q14-3 26 2 19-15 20-10l3 26q17 28-10 40L71 75z" fill="#d5cfff"/>
+        <path d="m79 24 4-11 8 8m41 4 8-7 1 12" stroke="none" fill="#f29aaa"/>
+        <path d="m100 20 2 8m7-9 1 6m7-5-1 8" stroke="#8274df" stroke-width="4"/>
+        <path d="M93 42v4m34-4v4" stroke-width="4.6"/>
+        <path d="M104 49q6 7 11 0 5 7 10 0m-12-4h4l-2 3z"/>
+        <path d="M82 47 61 43m20 10-22 3m79-9 23-6m-23 13 24 1" stroke-width="2"/>
+        <path d="M88 53h6m35-1h5" stroke="#f994a3" stroke-width="4"/>
+        <path d="M60 65h108l-9 37H74z" fill="#9c91fa"/><path d="m119 65-3 37" />
+        <path d="m60 65-13 17h55l17-17zm59 0 12 17h53l-16-17z" fill="#edeaff"/>
+        <path d="M78 66c0-15 20-15 20 0v4c0 9-20 9-20 0zm52-1c0-15 20-14 20 1v3c0 10-20 10-20 0z" fill="#e4dfff"/>
+        <path d="M85 72v3m6-3v3m46-3v3m6-3v3" stroke-width="1.6"/>
+        <path d="M35 15Q35 28 23 29q12 1 12 14 1-13 13-14-12-1-13-14Z" fill="#65dcca" stroke="#16827c" stroke-width="1.8"/>
+        <path d="M12 45v10m-5-5h10m149-38v10m-5-5h10" stroke="#8274df" stroke-width="3"/>
+      </svg>
+    </div>
+    <section aria-label="Drafts">
+      <div class="tools"><span data-t="examples"></span><div id="examples"></div>
+        <button id="clear"><svg><use href="#edit"/></svg><span data-t="clear"></span></button>
+      </div>
+      <div class="editors">
+        <article class="draft a">
+          <div><label for="A"><b>A</b><span data-t="draft">投稿案</span></label>
+            <button data-copy="A"><svg><use href="#copy"/></svg><span data-t="copy"></span></button></div>
+          <textarea id="A" spellcheck="false" autocomplete="off" lang="ja" rows="4"></textarea>
+          <small id="lengthA"></small>
+        </article>
+        <button id="swap"><svg><use href="#switch"/></svg></button>
+        <article class="draft b">
+          <div><label for="B"><b>B</b><span data-t="draft">投稿案</span></label>
+            <button data-copy="B"><svg><use href="#copy"/></svg><span data-t="copy"></span></button></div>
+          <textarea id="B" spellcheck="false" autocomplete="off" lang="ja" rows="4"></textarea>
+          <small id="lengthB"></small>
+        </article>
+      </div>
+      <div class="options">
+        <label><svg><use href="#tune"/></svg><span data-t="ratings"></span>
+        <input type="checkbox" id="rated" role="switch" aria-controls="scales"></label>
+        <span class="live"><i></i><span data-t="live"></span></span>
+      </div>
+      <section id="scales" hidden>
+        <p data-t="ratingNote"></p>
+        <div id="axes"></div>
+        <button id="reset" data-t="reset"></button>
+      </section>
+    </section>
+    <section class="results" id="results">
+      <div class="decision" aria-live="polite" aria-atomic="true">
+        <span id="mode"></span>
+        <h2 id="winner"></h2><p id="reason"></p>
+        <div id="gap"></div>
+      </div>
+      <div class="analysis" id="analysis">
+        <div class="heading">
+          <h2><svg><use href="#chart"/></svg><span data-t="breakdown"></span></h2>
+          <span class="a" data-t="left"></span><span class="b" data-t="right"></span>
+        </div>
+        <div id="bars"></div>
+        <button id="more" aria-expanded="false" aria-controls="raw"><span></span><svg><use href="#down"/></svg></button>
+      </div>
+      <div id="raw" hidden><p data-t="formula"></p>
+        <table><thead><tr><th data-t="feature"></th><th class="a">A</th><th class="b">B</th><th data-t="contribution"></th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+    <footer><div><svg><use href="#help"/></svg><span id="note"></span></div><span data-t="scope"></span></footer>
+  </main>
+  <dialog id="info" aria-labelledby="infoTitle">
+    <div><h2 id="infoTitle" data-t="how"></h2><button id="dismiss"><svg><use href="#close"/></svg></button></div>
+    <h3 data-t="learn"></h3><p data-t="learning"></p>
+    <h3 data-t="read"></h3><p data-t="explain"></p>
+    <h3 data-t="limit"></h3><p data-t="limitations"></p>
+    <h3 data-t="data"></h3><p data-t="handling"></p>
+  </dialog>
+  <noscript>比較するにはJavaScriptを有効にしてください。Enable JavaScript to compare drafts.</noscript>
+  <script src="model.js"></script>
+  <script src="score.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
