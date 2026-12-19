@@ -54,3 +54,33 @@ python -m postrank audit rerun-holdout.json rerun-discovery.json
 `--out` は既存ファイルを上書きしない。両方の実験に同じ訓練処理を使う。既定ではリッジ回帰とその特徴量別比較・中央値を計算する。`--extended` で残りの4モデルを加える。各モデルの設定は [models.py](../postrank/models.py) にまとめた。実験環境はmacOS arm64、Python 3.14、依存バージョンは [requirements.txt](../requirements.txt) を参照。乱数は42、計算ライブラリのスレッド数は学習中1に制限している。環境によって浮動小数点の丸めに差が出る場合がある。
 
 `discovery` の見かけの改善には探索時の選択の影響がある。検定の出力が improved でも、その結果から選んだ仮説の確認は `holdout` の主評価のみで行う。
+
+## 4. 順位学習とPyTorchの追加実験
+
+ルートから実行する。[追加実験の集計](../reports/ranking.json)の検算は通常の依存関係だけで動く。全体と文字だけの部分集団について、リッジとの対応表から正解率・差・区間を再計算する。各シードの正解率や件数誤差は範囲を検査する。これらの元の値を再計算するには固定スナップショットが必要。
+
+```sh
+python -m postrank.ranking --audit
+python -m pip install -r requirements-rank.txt
+python -m postrank.ranking
+```
+
+最後の行は合成データで5手法を学習する。手元で作成したデータには `python -m postrank.ranking --custom example.npz` を使用する。順位学習に使える、同じ作者で実測同点でない組が学習側にも必要。
+
+非公開入力を持つ場合の再学習は以下の通り。新しい出力名を指定する。後者は原文から14項目を数えるため、特徴行列だけでは実行できない。
+
+```sh
+python -m postrank.ranking --study "$SNAPSHOT" --out rerun-ranking.json
+python -m postrank.portable "$SNAPSHOT" --out rerun-model.js
+```
+
+## 5. アプリを配布用にまとめる
+
+[web](../web) の5ファイルを同じフォルダに置けば、index.htmlを直接開ける。1ファイルにまとめる場合はPythonの標準ライブラリだけで実行できる。配布物には集約された係数・平均・尺度・成績と、架空の例文を含める。
+
+```sh
+python -m postrank.bundle OUT.html
+node --test tests/web.test.cjs
+```
+
+2行目はNode.jsの標準テスト機能を使う。Pythonのテストスイートでも、Node.jsがあれば同一の例文を両言語で処理し、スコアと寄与の一致を検査する。PyTorchやNode.jsがない場合、該当するテストだけをスキップする。
