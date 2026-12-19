@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 import numpy as np
 
-from postrank.encoding import (
+from likecount.encoding import (
     Observation,
     Post,
     context_columns,

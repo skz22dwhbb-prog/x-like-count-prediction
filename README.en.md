@@ -1,97 +1,51 @@
-# Which of two posts by the same author gets more likes?
+# Predicting like counts for Japanese posts on X
 
-[日本語](README.md) · [Offline demo](web/index.html) · [Methods and reproduction guide](docs/methods.en.md) · [Holdout results](reports/holdout.json) · [Ranking results](reports/ranking.json)
+[日本語](README.md) · [Methods and reproducibility](docs/methods.en.md) · [Aggregate results](reports/counts.json) · [PyTorch worked example](examples/one_post.py)
 
-PostRank compares two drafts for the same account. The browser app shows which features favor each draft. The Python experiments use 1,258 Japanese posts on X to test how well different models can identify the post with more likes.
+Given a single post, how close can a regression model get to its observed number of likes? This project extends a seminar experiment on text representation and regression. It tests two changes on the same held-out authors. First, add writing assessments, images, posting conditions and author history. Then vary the regression model, including a PyTorch multilayer perceptron.
 
-![Offline comparison of two Japanese drafts with a breakdown of the features that favor each one.](docs/preview.png)
+## Experiment
 
-## Compare two drafts offline
+The original chapter expanded from 200 to 567 posts and evaluated text models using five folds grouped by author. The extension draws on a separately constructed sample of **1,258 posts**. The models train on 507 posts from 178 authors and predict counts for all 751 posts from another 275 authors. Different sampling procedures prevent direct comparisons of absolute error across the two datasets.
 
-1. Download or clone the repository, keep the `web` folder intact and open [web/index.html](web/index.html) locally in a browser. No Python, server or API key is needed.
-2. Select **EN** to switch the interface from Japanese to English. Enter two Japanese drafts for the same account. The result updates as you type.
-3. Try adding a line break or a question mark. Inspect how each feature contributes to the score difference. To try the second model, turn on manual ratings and score each draft on eight dimensions from 1 to 10.
+| Regressor | Inputs | Mean absolute error | Median absolute error | Within 0.5–2× the observed count |
+|---|---|---:|---:|---:|
+| Training median | Always 19 likes | 1,379.6 | **17** | 178 (23.7%) |
+| Ridge | Character TF-IDF | 1,380.3 | 26 | 174 (23.2%) |
+| Ridge | Text embedding | 1,381.6 | 32 | 172 (22.9%) |
+| Ridge | All 1,562 features | 1,377.2 | 23 | 204 (27.2%) |
+| Elastic Net | All 1,562 features | **1,375.9** | 19 | **220 (29.3%)** |
+| PyTorch MLP | All 1,562 features | 1,381.8 | 27 | 179 (23.8%) |
 
-The app uses a linear model trained on 368 text-only posts. It measures **14 style features** directly in your browser, without an LLM or embeddings. The score difference tells you which draft the model favors. It cannot tell you the expected number of likes or the probability of winning.
+Elastic Net placed 42 more estimates within a factor of two than the constant baseline. Its MAE was only 3.6 likes lower, and its median absolute error was two likes higher. Large underestimates remain a central limitation. The largest Elastic Net estimate was 745 likes, while 98 posts received at least 1,000 likes.
 
-On historical text-only pairs, the style model ranked **85/141** correctly (60.28%). The second model ranked **87/141** correctly (61.70%) using saved LLM ratings. **Manual ratings have not been validated.** See [the worked example with a cat](docs/methods.en.md#worked-example-with-a-cat).
+The full Ridge model placed 204 predictions within the interval. Removing the eight LLM ratings and refitting reduced this count to 196. Removing the image embedding alone yielded 202. These exploratory results cannot establish the value of individual features beyond this sample.
 
-## Do eight LLM ratings help on unseen authors?
+## Pipeline
 
-On 237 pairs of Japanese posts on X, Ridge regression scored **56.54% with the ratings** and **53.59% without them**. The difference was **+2.95 percentage points**. The 95% bootstrap interval ran from −2.32 to +8.23 points, so the evidence for an improvement was inconclusive.
+- [Encode each post](likecount/encoding.py) as 768 text coordinates, eight ratings, 18 context and history variables, and 768 image coordinates. All required vectors are supplied as inputs.
+- [Fit regressors](likecount/counts.py) on log-transformed counts. The [MLP](likecount/learners.py) learns a standardized log target using a 32-unit hidden layer and mean squared error. Average the five runs on the log scale after reversing standardization.
+- Convert the predicted log count with `expm1`, round to the nearest integer, clip at zero and compare every estimate to its observed count.
 
-![Difference in paired accuracy after adding LLM ratings. The initial estimate of +8.86 percentage points fell to +2.95 points on new authors, where the interval includes zero.](reports/result.svg)
+## Reproduce the calculations
 
-If a popular account posts about a cat and gets thousands of likes, what did the model pick up on? The topic, the writing, or the account's existing audience?
+[Preview the regression demo](docs/preview.png)
 
-To reduce the influence of author popularity, the evaluation gives each author one vote. Two Ridge models predict like counts from the same text and image embeddings, posting conditions and author history. One also uses eight ratings of the writing, including surprise, relatability and the strength of the punchline. Both models are fitted from scratch. The test asks which post each model ranks higher.
+After downloading the repository, open [web/index.html](web/index.html) locally to try a lightweight, text-only regression demo for one Japanese post. It is a teaching example with a smaller input set than the research models.
 
-| Stage | Posts | Scored pairs | With ratings | Without ratings | Difference |
-|---|---:|---:|---:|---:|---:|
-| Discovery, five-fold cross-validation by author | 507 | 158 | 65.51% | 56.65% | +8.86 pp |
-| **Replication on new authors** | **751** | **237** | **56.54%** | **53.59%** | **+2.95 pp** |
-
-The replication trained on the original 507 posts and evaluated on 751 posts from 275 other authors. The LLM saw each post's text with author metadata and engagement counts withheld. Topics, images and exposure could differ within a pair, so this experiment cannot establish whether rewriting a post would change its like count.
-
-**A useful failure case.** Of the 751 evaluation posts, 98 reached at least 1,000 likes. The highest prediction from the full Ridge model was 602. A model can get the order right and still miss the size of a hit.
-
-## Does learning the order directly help?
-
-The follow-up compared five models using all 1,562 features. Pairwise logistic regression and RankNet learned which of two posts received more likes. The other three models learned to predict log counts. To compare them on the same terms, this analysis ranked posts by their **unrounded scores**.
-
-| Model | Accuracy on 237 pairs | Difference from Ridge | 95% paired interval for difference |
-|---|---:|---:|---:|
-| Ridge | 56.54% | Reference | — |
-| Elastic Net | 62.45% | +5.91 pp | −0.42 to +12.24 pp |
-| Pairwise logistic regression | 58.65% | +2.11 pp | −4.64 to +8.86 pp |
-| Multilayer perceptron | 56.54% | 0.00 pp | −4.22 to +4.22 pp |
-| RankNet | 55.70% | −0.84 pp | −8.44 to +6.75 pp |
-
-Elastic Net had the highest observed accuracy. Every interval included zero. This was an exploratory comparison on the same authors used in the earlier replication. [Training details and caveats](docs/methods.en.md#learning-to-rank) · [日本語の追加実験](docs/ranking.md)
-
-## Run the public checks
-
-From the repository root, in a macOS or Linux shell, use Python 3.12 or 3.14. The core commands run offline on CPU after installation and require no API key.
+Run the following commands on macOS or Linux with Python 3.12 or 3.14.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m postrank audit
-python -m postrank.ranking --audit
-python -m postrank demo
-python -m unittest discover -s tests -v
+python -m likecount --audit
+python -m pip install -r requirements-mlp.txt
+python -m likecount
+python examples/one_post.py
+python -m unittest discover -s tests
 ```
 
-| Command | What it does |
-|---|---|
-| `python -m postrank audit` | Recalculates the paired accuracy differences, confidence intervals and exact tests from the published joint outcome tables. |
-| `python -m postrank.ranking --audit` | Checks the five models' paired results against Ridge for all 237 pairs and the 141 text-only pairs. No PyTorch installation is needed for the audit. |
-| `python -m postrank demo` | Builds 1,562 features per post, splits by author, fits models and scores them on 144 synthetic posts. The demo scores have no bearing on the real study. |
-| `python -m postrank custom example.npz` | Runs the same evaluation on [your own feature matrix](docs/methods.en.md#use-your-own-data). Add `--extended` to compare five regression methods. |
-| `python -m postrank study "$SNAPSHOT"` | Checks file hashes and row alignment before refitting the study models. Requires the private snapshot. |
-| `python -m postrank.bundle OUT.html` | Packages the offline app and its fitted coefficients in one HTML file. |
+The audit uses public aggregates. The training demo uses synthetic data. Exact refitting requires the original private snapshot. The source posts, handles, identifiers, attachments and individual embeddings are excluded.
 
-Use `node --test tests/web.test.cjs` to check the browser scoring logic. To train all five models on synthetic data, including both PyTorch networks, install the optional dependencies and run the ranking demo.
-
-```sh
-python -m pip install -r requirements-rank.txt
-python -m postrank.ranking
-```
-
-The public reports contain aggregate counts and metrics. The study's posts, author handles, identifiers, images, per-post ratings and embeddings stay private. You can independently check the paired statistics in the research reports. Verifying the original observations and refitting the exact models require the private inputs.
-
-## Where to start in the code
-
-1. [encoding.py](postrank/encoding.py) assembles one feature row from supplied vectors, ratings and information available at posting time.
-2. [dataset.py](postrank/dataset.py) checks cohort separation and selects candidate pairs before consulting like counts.
-3. [models.py](postrank/models.py) fits the scalers on training rows and retrains each model after removing a feature group.
-4. [metrics.py](postrank/metrics.py) and [study.py](postrank/study.py) preserve the pairing between model outcomes. The [tests](tests) include a check that changing evaluation labels leaves predictions unchanged.
-5. [learners.py](postrank/learners.py) builds author-balanced training pairs. [ranking.py](postrank/ranking.py) compares the five models on a common split.
-6. [portable.py](postrank/portable.py) fits the browser models. [score.js](web/score.js) computes each feature's contribution locally.
-
-## Research context and disclosure
-
-[Tan, Lee and Pang (2014)](https://aclanthology.org/P14-1017/) compared tweets sharing both an author and a URL. This study holds the author fixed and asks whether ratings add predictive information for likes. See the [methods, related work and limitations](docs/methods.en.md) for the differences in design.
-
-This independent seminar project used OpenAI Codex for implementation, documentation, text ratings and verification. The analysis uses saved ratings throughout. The exact LLM version and sampling settings were unavailable, so fresh ratings may differ.
+The sampling frame favors previously popular authors. Observation ages range from 24 to 168 hours, and posting dates overlap between cohorts. These results do not measure performance on future posts at a fixed time horizon. The comparison reuses a cohort examined in earlier experiments. OpenAI Codex assisted with coding, text ratings, verification and documentation.

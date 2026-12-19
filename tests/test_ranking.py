@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 import numpy as np
 
-from postrank import ranking
-from postrank.dataset import synthetic
+from likecount import ranking
+from likecount.dataset import synthetic
 
 
 def published():

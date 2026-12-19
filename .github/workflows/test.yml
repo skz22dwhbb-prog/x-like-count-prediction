@@ -18,11 +18,11 @@ jobs:
           cache: pip
       - run: 'python -m pip install --only-binary=:all: -r requirements.txt'
       - run: python -m unittest discover -s tests -v
-      - run: python -m postrank audit
-      - run: python -m postrank demo
-      - run: python -m postrank.ranking --audit
+      - run: python -m likecount --audit
+      - run: python -m likecount.paired audit
+      - run: python -m likecount.ranking --audit
       - run: node --test tests/web.test.cjs
-      - run: python -m postrank.bundle standalone.html
+      - run: python -m likecount.bundle standalone.html
   neural:
     runs-on: macos-latest
     steps:
@@ -34,6 +34,8 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: 'requirements*.txt'
-      - run: 'python -m pip install --only-binary=:all: -r requirements-rank.txt'
+      - run: 'python -m pip install --only-binary=:all: -r requirements-mlp.txt'
       - run: python -m unittest discover -s tests -v
-      - run: python -m postrank.ranking
+      - run: python -m likecount
+      - run: python examples/one_post.py
+      - run: python -m likecount.ranking

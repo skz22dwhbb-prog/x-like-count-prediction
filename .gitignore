@@ -7,8 +7,8 @@
 !/.github/
 !/.github/workflows/
 !/.github/workflows/test.yml
-!/postrank/
-!/postrank/*.py
+!/likecount/
+!/likecount/*.py
 !/tests/
 !/tests/test_*.py
 !/docs/
@@ -19,7 +19,7 @@
 !/reports/discovery.json
 !/reports/result.svg
 !/README.en.md
-!/requirements-rank.txt
+!/requirements-mlp.txt
 !/reports/ranking.json
 !/web/
 !/web/index.html
@@ -29,3 +29,7 @@
 !/web/score.js
 !/tests/web.test.cjs
 !/docs/preview.png
+
+!/examples/
+!/examples/one_post.py
+!/reports/counts.json

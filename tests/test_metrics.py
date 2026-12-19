@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from postrank.metrics import compare, pair_points, top_overlap
+from likecount.metrics import compare, pair_points, top_overlap
 
 
 class MetricTests(unittest.TestCase):

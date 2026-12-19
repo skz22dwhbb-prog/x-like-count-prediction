@@ -1,6 +1,6 @@
 # 1投稿を1,562列に変える
 
-[実装](../postrank/encoding.py) は、手元で用意した本文ベクトル・画像ベクトル・文章の採点に、投稿時点の情報から計算した18列を加える。投稿自体のいいね数は別の配列 `y` に保管する。`Post` に反応数を渡す引数はない。
+[実装](../likecount/encoding.py) は、手元で用意した本文ベクトル・画像ベクトル・文章の採点に、投稿時点の情報から計算した18列を加える。投稿自体のいいね数は別の配列 `y` に保管する。`Post` に反応数を渡す引数はない。
 
 ## 自作の猫の投稿で試す
 
@@ -9,7 +9,7 @@
 ```python
 from datetime import datetime, timedelta
 import numpy as np
-from postrank.encoding import Observation, Post, decode_scores, encode
+from likecount.encoding import Observation, Post, decode_scores, encode
 
 at = datetime.fromisoformat("2024-01-06T00:00:00+09:00")
 target = Post("p1", "writer_a", "猫用の椅子に、猫の許可をもらって座る。", at, "image", 1)

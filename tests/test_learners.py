@@ -5,7 +5,7 @@ from importlib.util import find_spec
 
 import numpy as np
 
-from postrank.learners import fit_pairwise, fit_scores, make_pairs
+from likecount.learners import fit_pairwise, fit_scores, make_pairs
 
 
 class PairTests(unittest.TestCase):

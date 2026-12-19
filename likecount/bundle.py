@@ -1,4 +1,4 @@
-"""Bundle the local app, including the two fitted models, with no runtime dependencies."""
+"""Bundle the local app, including the fitted count regressor, with no runtime dependencies."""
 
 import argparse
 import base64

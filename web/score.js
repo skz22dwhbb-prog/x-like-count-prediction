@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  const model = globalThis.PostRankModel;
+  const model = globalThis.LikeCountModel;
   if (!model) throw new Error("Load model.js first");
 
   const columns = [
@@ -20,14 +20,6 @@
     ["latinDigits", "英数字の割合", "Latin letters and digits", "ratio"],
     ["spaces", "空白の割合", "Space share", "ratio"],
     ["lastPeriod", "末尾の句点", "Ends with 。", "flag"],
-    ["surprise", "意外性", "Surprise", "rating"],
-    ["relatability", "共感性", "Relatability", "rating"],
-    ["originality", "独創性", "Originality", "rating"],
-    ["imagery", "情景", "Vivid imagery", "rating"],
-    ["wording", "言葉のセンス", "Wording", "rating"],
-    ["brevity", "簡潔さ", "Concision", "rating"],
-    ["punchline", "オチ", "Punchline", "rating"],
-    ["shareability", "拡散意向", "Desire to share", "rating"],
   ].map(([key, label, labelEn, unit]) => Object.freeze({ key, label, labelEn, unit }));
 
   function style(text) {
@@ -47,41 +39,37 @@
     ];
   }
 
-  function metrics(mode = "style") {
-    if (!["style", "rated"].includes(mode)) throw new RangeError("Unknown mode");
-    return { ...model[mode].metrics };
-  }
-
-  function validateRatings(values) {
-    if (!Array.isArray(values) || values.length !== 8 ||
-        !Array.from(values).every((v) => Number.isInteger(v) && v >= 1 && v <= 10)) {
-      throw new RangeError("Both posts need eight integer ratings from 1 to 10");
+  // Match numpy.rint followed by clipping to nonnegative integers.
+  function roundLikes(n) {
+    if (!Number.isFinite(n) || n > Number.MAX_SAFE_INTEGER) {
+      throw new RangeError("Estimate outside numerical range");
     }
-    return values;
+    const k = Math.floor(n);
+    return Math.max(0, n - k === 0.5 && k % 2 === 0 ? k : Math.round(n));
   }
 
-  function compare(textA, textB, scoresA = null, scoresB = null) {
-    const mode = scoresA === null && scoresB === null ? "style" : "rated";
-    const x = style(textA);
-    const y = style(textB);
-    if (mode === "rated") {
-      x.push(...validateRatings(scoresA));
-      y.push(...validateRatings(scoresB));
+  function predict(text) {
+    const values = style(text);
+    const features = values.map((value, i) => {
+      const normalized = (value - model.mean[i]) / model.scale[i];
+      const coefficient = model.coef[i];
+      return { ...columns[i], value, normalized, coefficient, effect: normalized * coefficient };
+    });
+    const sum = features.reduce((total, f) => total + f.effect, 0);
+    const log = model.intercept + sum;
+    const raw = Math.expm1(log);
+    return { features, sum, log, raw, count: roundLikes(raw) };
+  }
+
+  function error(count, observed) {
+    if (![count, observed].every(v => Number.isSafeInteger(v) && v >= 0)) {
+      throw new RangeError("Use nonnegative integer counts");
     }
-    const { mean, scale, coef } = model[mode];
-    const score = (row) => row.reduce((sum, value, i) =>
-      sum + (value - mean[i]) / scale[i] * coef[i], 0);
-    const features = x.map((a, i) => ({
-      ...columns[i], a, b: y[i], contribution: (a - y[i]) / scale[i] * coef[i],
-    }));
-    const delta = features.reduce((sum, item) => sum + item.contribution, 0);
-    const winner = Math.abs(delta) <= model.tolerance ? "tie" : delta > 0 ? "A" : "B";
-    return { mode, scoreA: score(x), scoreB: score(y), delta, winner, features, metrics: metrics(mode) };
+    return {
+      absolute: Math.abs(count - observed),
+      within: observed / 2 <= count && count <= 2 * observed,
+    };
   }
 
-  globalThis.PostRank = Object.freeze({
-    compare, metrics,
-    axes: Object.freeze(columns.slice(-8)),
-    training: Object.freeze({ ...model.training }),
-  });
+  globalThis.LikeCount = Object.freeze({ predict, error, roundLikes });
 })();

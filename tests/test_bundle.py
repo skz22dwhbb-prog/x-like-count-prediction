@@ -5,7 +5,7 @@ import hashlib
 import re
 import unittest
 
-from postrank.bundle import WEB, bundle
+from likecount.bundle import WEB, bundle
 
 
 class BundleTests(unittest.TestCase):

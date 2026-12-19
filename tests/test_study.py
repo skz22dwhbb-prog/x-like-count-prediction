@@ -6,10 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
-from postrank.dataset import load_custom, synthetic
-from postrank.metrics import compare
-from postrank.models import predict, splits, transform
-from postrank.study import audit, evaluate, read_report
+from likecount.dataset import load_custom, synthetic
+from likecount.metrics import compare
+from likecount.models import predict, splits, transform
+from likecount.study import audit, evaluate, read_report
 
 
 class PipelineTests(unittest.TestCase):

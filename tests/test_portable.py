@@ -1,4 +1,4 @@
-"""Offline exporter and browser checks using invented inputs only."""
+"""Check the portable count regressor using invented examples."""
 
 import json
 import shutil
@@ -9,117 +9,77 @@ from pathlib import Path
 
 import numpy as np
 
-from postrank.dataset import synthetic
-from postrank.portable import build, style
+from likecount.dataset import synthetic
+from likecount.portable import build, style, summarize
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class PortableTests(unittest.TestCase):
-    def test_style_is_normalized_and_codepoint_based(self):
-        # The cat emoji is one code point. The ellipsis expands to three periods.
-        x = "　あア猫Ａ１、。！？「」… 😺\r\n。 "
+    def test_count_boundaries(self):
+        summary = summarize(np.array([0, 4, 4, 4]), np.array([0, 2, 8, 9]))
+        self.assertEqual(summary["within_factor2"], 3)
+        self.assertEqual(summary["within_factor2_rate"], 0.75)
+        self.assertEqual(summary["mae"], 2.75)
+        self.assertEqual(summary["median_ae"], 3)
+
+    def test_style(self):
+        s = "　あア猫Ａ１、。！？「」… 😺\r\n。 "
         np.testing.assert_allclose(
-            style(x), [18, 1, 2, 1, 1, 1, 1, 1, 1 / 18, 1 / 18, 1 / 18, 2 / 18, 1 / 18, 1]
+            style(s), [18, 1, 2, 1, 1, 1, 1, 1, 1 / 18, 1 / 18, 1 / 18, 2 / 18, 1 / 18, 1]
         )
         with self.assertRaises(ValueError):
             style(" \n　")
 
-    def test_training_scope_and_pair_selection(self):
+    def test_holdout_labels_and_text_do_not_change_weights(self):
         d = synthetic()
         x = d.X.copy()
         x[:, 781:784] = 0
-        x[-3, 781] = 1  # first two were selected; do not substitute the third
-        x[-3, 783] = 1
-        x[-3, 794] = 1
-        y = np.tile([4, 1, 2], len(x) // 3)
-        y[-6] = 1  # drop observed tie
-        data = replace(d, X=x, y=y)
-        texts = ["桜が満開！", "開花。", "いつ咲く？"] * (len(x) // 3)
-        models = build(data, texts)
-        self.assertEqual(models["training"]["posts"], 96)
-        self.assertEqual(models["training"]["pairs"], 96)
-        self.assertEqual(models["training"]["pairedAuthors"], 32)
-        self.assertEqual(models["style"]["metrics"]["n"], 14)
-        self.assertEqual(models["style"]["metrics"]["accuracy"], 1)
-        for i in np.flatnonzero(data.new):
-            texts[i] = "花が咲く" * 50
-        y[data.new] += 400
-        changed = build(replace(data, y=y), texts)
-        for mode in ("style", "rated"):
-            for name in ("mean", "scale", "coef"):
-                np.testing.assert_allclose(changed[mode][name], models[mode][name])
-        self.assertEqual(changed["style"]["metrics"]["ties"], 14)
-        self.assertEqual(changed["style"]["metrics"]["accuracy"], 0.5)
+        x[:, 794:] = 0
+        x[-1, 781] = x[-1, 783] = x[-1, 794] = 1
+        texts = ["桜が満開！", "開花。", "いつ咲く？"] * 48
+        d = replace(d, X=x)
+        before = build(d, texts)
+        self.assertEqual(before["training"]["posts"], 96)
+        self.assertEqual(before["evaluation"]["posts"], 47)
+        y = d.y.copy()
+        y[d.new] = 821
+        for i in np.flatnonzero(d.new):
+            texts[i] = "水" * 81
+        after = build(replace(d, y=y), texts)
+        for field in ["mean", "scale", "coef", "intercept"]:
+            np.testing.assert_allclose(before[field], after[field])
+        self.assertNotEqual(before["evaluation"], after["evaluation"])
 
-    def test_export_contains_no_post_rows(self):
-        script = (ROOT / "web/model.js").read_text(encoding="utf-8")
-        model = json.loads(script.removeprefix("globalThis.PostRankModel = ").removesuffix(";\n"))
-        self.assertEqual(set(model), {"style", "rated", "training", "tolerance"})
+    def test_no_records_in_export(self):
+        js = (ROOT / "web/model.js").read_text(encoding="utf-8")
+        model = json.loads(js.removeprefix("globalThis.LikeCountModel = ").removesuffix(";\n"))
         self.assertEqual(
-            model["training"], {"posts": 368, "authors": 161, "pairedAuthors": 125, "pairs": 267}
+            set(model), {"training", "evaluation", "mean", "scale", "coef", "intercept"}
         )
-        for mode, n, correct in [("style", 14, 85), ("rated", 22, 87)]:
-            entry = model[mode]
-            self.assertEqual(set(entry), {"mean", "scale", "coef", "metrics"})
-            for field in ["mean", "scale", "coef"]:
-                self.assertEqual(len(entry[field]), n)
-                self.assertTrue(np.isfinite(entry[field]).all())
-            self.assertTrue(np.all(np.array(entry["scale"]) > 0))
-            self.assertEqual(
-                entry["metrics"],
-                {"n": 141, "correct": correct, "ties": 0, "accuracy": correct / 141},
-            )
+        self.assertEqual(model["training"]["posts"], 368)
+        self.assertEqual(model["evaluation"]["posts"], 572)
+        self.assertEqual(model["evaluation"]["ridge"]["within_factor2"], 127)
+        for field in ["mean", "scale", "coef"]:
+            self.assertEqual(len(model[field]), 14)
+            self.assertTrue(np.isfinite(model[field]).all())
 
-    @unittest.skipUnless(shutil.which("node"), "Install Node to check JavaScript parity")
-    def test_browser_parity(self):
-        texts = ["　あア猫Ａ１、。！？「」… 😺\r\n。 ", "窓辺の猫が🐈\nコーヒーを見ている？"]
-        ratings = [list(range(3, 11)), [2] * 8]
-        code = """
-            const assert = require("node:assert/strict");
-            require("./web/model.js");
-            require("./web/score.js");
-            const {texts,ratings} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-            const compare = PostRank.compare;
-            assert.equal(compare("猫", "鳥").winner, "tie");
-            assert.equal(compare("猫？！", "猫?!").winner, "tie");
-            assert.throws(() => compare(" ", texts[0]));
-            assert.throws(() => compare(...texts, ratings[0]));
-            assert.throws(() => compare(...texts, ratings[0], Array(8).fill(0)));
-            const results = [compare(...texts), compare(...texts, ...ratings)];
-            for (const result of results) {
-                const reverse = compare(texts[1], texts[0],
-                    ...(result.mode === "rated" ? [ratings[1], ratings[0]] : []));
-                assert.equal(result.delta, -reverse.delta);
-                assert.equal(result.scoreA, reverse.scoreB);
-                assert.equal(result.winner, reverse.winner === "A" ? "B" : "A");
-            }
-            console.log(JSON.stringify({model: PostRankModel, results}));
+    @unittest.skipUnless(shutil.which("node"), "Install Node for JavaScript parity checks")
+    def test_javascript_parity(self):
+        text = "　桜の季節、ねこが「窓」に座った！🐱\r\n…？"
+        js = """
+        require('./web/model.js');
+        require('./web/score.js');
+        const result = LikeCount.predict(require('fs').readFileSync(0,'utf8'));
+        console.log(JSON.stringify([LikeCountModel, result]));
         """
-        process = subprocess.run(
-            ["node", "-e", code],
-            cwd=ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-            input=json.dumps({"texts": texts, "ratings": ratings}),
+        p = subprocess.run(
+            ["node", "-e", js], input=text, cwd=ROOT, check=True, capture_output=True, text=True
         )
-        data = json.loads(process.stdout)
-        for mode, result in zip(["style", "rated"], data["results"], strict=True):
-            model = data["model"][mode]
-            x = np.array([style(s) for s in texts])
-            if mode == "rated":
-                x = np.column_stack([x, ratings])
-            raw = np.array([[v[t] for v in result["features"]] for t in ("a", "b")])
-            np.testing.assert_allclose(x, raw, rtol=0, atol=1e-12)
-            values = ((x - model["mean"]) / model["scale"]) * model["coef"]
-            np.testing.assert_allclose(
-                values.sum(axis=1), [result["scoreA"], result["scoreB"]], rtol=0, atol=1e-12
-            )
-            np.testing.assert_allclose(
-                values[0] - values[1],
-                [v["contribution"] for v in result["features"]],
-                rtol=0,
-                atol=1e-12,
-            )
-            self.assertAlmostEqual(values[0].sum() - values[1].sum(), result["delta"])
+        model, result = json.loads(p.stdout)
+        x = np.array(style(text))
+        np.testing.assert_allclose(x, [f["value"] for f in result["features"]])
+        z = (x - model["mean"]) / model["scale"]
+        log = float(z @ model["coef"]) + model["intercept"]
+        self.assertAlmostEqual(log, result["log"])
+        self.assertEqual(result["count"], max(0, np.rint(np.expm1(log))))
